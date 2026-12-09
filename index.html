@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web Scraping — Lectures</title>
+    <link rel="icon" href="https://mihaiconstantin.com/favicon.ico" />
+
+    <!-- Roboto variable font matching paperer (weights 200–500). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,200;0,300;0,400;0,500;1,300;1,400&display=swap"
+        rel="stylesheet"
+    />
+
+    <!-- Prevent light/dark flash before first paint. -->
+    <script>
+        (() => {
+            let saved = null;
+            try {
+                saved = localStorage.getItem("paperer-theme");
+            } catch {}
+            const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+            if (saved === "dark" || (!saved && prefersDark)) {
+                document.documentElement.classList.add("dark");
+            }
+        })();
+    </script>
+
+    <style>
+        /* Paperer palette and elevation tokens (from styles/colors.css & styles/shadows.css). */
+        :root {
+            color-scheme: light;
+
+            --color-white: #ffffff;
+            --color-black: #1e1e1e;
+
+            --color-darkdarkblue-400: #7c98c6;
+            --color-darkdarkblue-700: #324667;
+            --color-darkblue-400: #8ca3c8;
+            --color-darkblue-600: #384f73;
+            --color-darkgreen-400: #64b68e;
+            --color-darkgreen-500: #117d55;
+            --color-lightblue-300: #c9d5ea;
+            --color-lightblue-400: #8d9bb3;
+            --color-gray-50: #fafafa;
+            --color-gray-100: #f4f4f4;
+            --color-gray-200: #e4e4e4;
+            --color-gray-400: #a2a2a2;
+            --color-gray-500: #858585;
+            --color-gray-700: #404040;
+            --color-gray-800: #272727;
+
+            --color-darkdarkblue: var(--color-darkdarkblue-700);
+            --color-darkblue: var(--color-darkblue-600);
+            --color-darkgreen: var(--color-darkgreen-500);
+            --color-lightblue: var(--color-lightblue-400);
+            --color-canvas: var(--color-white);
+            --color-surface: var(--color-gray-100);
+            --color-ink: var(--color-black);
+            --color-muted: var(--color-gray-500);
+            --color-line: var(--color-gray-200);
+            --color-header: var(--color-darkdarkblue);
+
+            --shadow-1: 0 1px 3px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.24);
+            --shadow-2: 0 3px 6px rgb(0 0 0 / 0.16), 0 3px 6px rgb(0 0 0 / 0.23);
+            --shadow-3: 0 10px 20px rgb(0 0 0 / 0.19), 0 6px 6px rgb(0 0 0 / 0.23);
+            --shadow-4: 0 14px 28px rgb(0 0 0 / 0.25), 0 10px 10px rgb(0 0 0 / 0.22);
+
+            --paperer-card-radius: 0.45rem;
+            --paperer-inset: clamp(1.25rem, 4vw, 2.75rem);
+            --paperer-max-width: 72rem;
+            --paperer-outer: max(0px, calc((100% - var(--paperer-max-width)) / 2));
+
+            --network-node-fill: color-mix(in srgb, var(--color-lightblue) 90%, transparent);
+        }
+
+        html.dark {
+            color-scheme: dark;
+
+            --color-darkdarkblue: var(--color-darkdarkblue-400);
+            --color-darkblue: var(--color-darkblue-400);
+            --color-darkgreen: var(--color-darkgreen-400);
+            --color-lightblue: var(--color-lightblue-300);
+            --color-canvas: var(--color-black);
+            --color-surface: var(--color-gray-800);
+            --color-ink: var(--color-gray-50);
+            --color-muted: var(--color-gray-400);
+            --color-line: var(--color-gray-700);
+            --color-header: color-mix(in srgb, var(--color-darkblue) 20%, var(--color-canvas));
+
+            --shadow-1: 0 1px 2px rgb(0 0 0 / 0.24), 0 1px 3px rgb(0 0 0 / 0.12);
+            --shadow-2: 0 2px 4px rgb(0 0 0 / 0.26), 0 3px 7px rgb(0 0 0 / 0.14);
+            --shadow-3: 0 3px 6px rgb(0 0 0 / 0.28), 0 6px 12px rgb(0 0 0 / 0.16);
+            --shadow-4: 0 4px 8px rgb(0 0 0 / 0.30), 0 8px 18px rgb(0 0 0 / 0.18);
+
+            --network-node-fill: color-mix(in srgb, var(--color-lightblue) 60%, transparent);
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            font-family: "Roboto", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-weight: 300;
+            line-height: 1.45;
+            background-color: var(--color-canvas);
+            color: var(--color-ink);
+            position: relative;
+            isolation: isolate;
+            display: grid;
+            grid-template-rows: auto 1fr;
+            min-height: 100dvh;
+            row-gap: clamp(1.75rem, 4vw, 2.75rem);
+            padding-top: 1.25rem;
+            padding-bottom: 1.25rem;
+        }
+
+        /* Background Network SVG (from components/art/Network.vue). */
+        .slide-background {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .art-network {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .art-network .net-node {
+            fill: var(--network-node-fill);
+        }
+
+        .art-network .net-header {
+            fill: var(--color-header);
+        }
+
+        .art-network .net-edges {
+            stroke: var(--color-muted);
+        }
+
+        /* Top bar for theme toggle. */
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 1rem;
+            padding-inline-end: calc(var(--paperer-outer) + var(--paperer-inset));
+        }
+
+        /* Theme toggle button. */
+        .theme-toggle {
+            appearance: none;
+            border: 1px solid var(--color-line);
+            background-color: var(--color-canvas);
+            color: var(--color-darkblue);
+            border-radius: 9999px;
+            width: 2.35rem;
+            height: 2.35rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: var(--shadow-1);
+            flex-shrink: 0;
+            transition: transform 150ms ease, box-shadow 150ms ease, color 150ms ease;
+        }
+
+        html.dark .theme-toggle {
+            background-color: var(--color-surface);
+            color: var(--color-lightblue);
+        }
+
+        .theme-toggle:hover {
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-2);
+        }
+
+        .theme-toggle:focus-visible {
+            outline: 2px solid var(--color-darkblue);
+            outline-offset: 2px;
+        }
+
+        .theme-toggle .icon-sun {
+            display: none;
+        }
+
+        html.dark .theme-toggle .icon-sun {
+            display: block;
+        }
+
+        html.dark .theme-toggle .icon-moon {
+            display: none;
+        }
+
+        /* Main lecture grid. */
+        .main {
+            padding-inline: calc(var(--paperer-outer) + var(--paperer-inset));
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .lecture-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+            gap: clamp(1.25rem, 2.5vw, 1.75rem);
+            align-items: stretch;
+        }
+
+        /* Lecture cards (matching SlideMain .card elevation & radius). */
+        .lecture-card {
+            display: flex;
+            flex-direction: column;
+            text-decoration: none;
+            color: inherit;
+            background-color: var(--color-canvas);
+            border-radius: var(--paperer-card-radius);
+            box-shadow: var(--shadow-3);
+            overflow: hidden;
+            transition: transform 180ms ease, box-shadow 180ms ease;
+        }
+
+        html.dark .lecture-card {
+            background-color: var(--color-surface);
+        }
+
+        .lecture-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-4);
+        }
+
+        .lecture-card:focus-visible {
+            outline: 2px solid var(--color-darkblue);
+            outline-offset: 4px;
+        }
+
+        /* 16:9 first-slide preview stage with graceful fallback when no screenshot exists. */
+        .card-preview {
+            position: relative;
+            aspect-ratio: 16 / 9;
+            width: 100%;
+            background:
+                radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--color-header) 14%, transparent) 0%, transparent 45%),
+                radial-gradient(circle at 10% 90%, color-mix(in srgb, var(--color-lightblue) 22%, transparent) 0%, transparent 50%),
+                var(--color-surface);
+            border-bottom: 1px solid var(--color-line);
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+        }
+
+        html.dark .card-preview {
+            background:
+                radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--color-darkblue) 22%, transparent) 0%, transparent 45%),
+                radial-gradient(circle at 10% 90%, color-mix(in srgb, var(--color-lightblue) 14%, transparent) 0%, transparent 50%),
+                color-mix(in srgb, var(--color-canvas) 70%, var(--color-surface));
+        }
+
+        .preview-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+            color: var(--color-muted);
+            user-select: none;
+            pointer-events: none;
+        }
+
+        .preview-placeholder-num {
+            font-size: 2.25rem;
+            font-weight: 200;
+            letter-spacing: -0.02em;
+            color: var(--color-darkblue);
+            line-height: 1;
+        }
+
+        .preview-placeholder-label {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--color-lightblue);
+        }
+
+        .card-preview img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            -webkit-user-drag: none;
+        }
+
+        /* Card body. */
+        .card-body {
+            padding: 1.15rem 1.25rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+            flex: 1;
+        }
+
+        .card-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 400;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--color-lightblue);
+        }
+
+        .card-title {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 400;
+            line-height: 1.3;
+            color: var(--color-darkblue);
+        }
+
+        .card-description {
+            margin: 0;
+            font-size: 0.92rem;
+            color: var(--color-muted);
+            line-height: 1.45;
+        }
+
+        .card-cta {
+            margin-top: auto;
+            padding-top: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.82rem;
+            font-weight: 400;
+            color: var(--color-darkblue);
+        }
+
+        .card-cta svg {
+            transition: transform 150ms ease;
+        }
+
+        .lecture-card:hover .card-cta svg {
+            transform: translateX(3px);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .lecture-card,
+            .theme-toggle,
+            .card-cta svg {
+                transition: none;
+            }
+
+            .lecture-card:hover,
+            .theme-toggle:hover {
+                transform: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Paperer Network background art. -->
+    <div class="slide-background" aria-hidden="true">
+        <svg
+            class="art-network"
+            viewBox="0 0 1920 1080"
+            preserveAspectRatio="xMidYMid slice"
+            fill="none"
+        >
+            <circle cx="56.3" cy="1073.5" r="172.8" class="net-node" />
+            <circle cx="1362.2" cy="-47.6" r="172.8" class="net-header" />
+
+            <g class="net-edges" stroke-opacity=".1" stroke-width="1.5">
+                <line x1="223.4" y1="601.4" x2="836.7" y2="1003.4" />
+                <line x1="99.5" y1="197.7" x2="195.7" y2="573.7" />
+                <line x1="1040.8" y1="355.8" x2="223.4" y2="573.6" />
+                <line x1="860.2" y1="993.5" x2="1064.5" y2="379.6" />
+                <line x1="1088.3" y1="355.8" x2="1591" y2="511.6" />
+            </g>
+
+            <g class="net-node">
+                <circle cx="99.5" cy="188.5" r="9.2" />
+                <circle cx="209.5" cy="587.6" r="19.6" />
+                <circle cx="1064.6" cy="355.9" r="23.8" />
+                <circle cx="850.5" cy="1003.4" r="13.8" />
+                <circle cx="1613.7" cy="534.4" r="32.1" />
+            </g>
+        </svg>
+    </div>
+
+    <!-- Dark Mode Toggle. -->
+    <div class="header-row">
+        <button
+            id="theme-toggle"
+            class="theme-toggle"
+            type="button"
+            aria-label="Toggle dark mode"
+            title="Toggle dark mode"
+        >
+            <!-- Moon icon (shown in light mode). -->
+            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <!-- Sun icon (shown in dark mode). -->
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" />
+                <path d="M12 20v2" />
+                <path d="m4.93 4.93 1.41 1.41" />
+                <path d="m17.66 17.66 1.41 1.41" />
+                <path d="M2 12h2" />
+                <path d="M20 12h2" />
+                <path d="m6.34 17.66-1.41 1.41" />
+                <path d="m19.07 4.93-1.41 1.41" />
+            </svg>
+        </button>
+    </div>
+
+    <!-- Lecture Cards Grid. -->
+    <main class="main">
+        <div class="lecture-grid">
+            <!-- Lecture 4 -->
+            <a class="lecture-card" href="./lecture-4/">
+                <div class="card-preview">
+                    <div class="preview-placeholder" aria-hidden="true">
+                        <span class="preview-placeholder-num">04</span>
+                        <span class="preview-placeholder-label">Slide Deck</span>
+                    </div>
+                    <img
+                        src="./lecture-4/preview/001-01.png"
+                        alt="First slide preview of Lecture 4"
+                        loading="lazy"
+                        onerror="this.remove()"
+                    />
+                </div>
+
+                <div class="card-body">
+                    <div class="card-meta">
+                        <span>Lecture 04</span>
+                    </div>
+                    <h2 class="card-title">The Big Picture</h2>
+                    <p class="card-description">
+                        How the Internet and the Web work. Stepping from
+                        client-server communication, <code>HTML</code>,
+                        <code>CSS</code>, <code>JavaScript</code>, and the
+                        <code>DOM</code>
+                        to semi-structured data and running our first
+                        <code>Python</code>
+                        web scraping script.
+                    </p>
+                    <span class="card-cta">
+                        Open slides
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 12h14" />
+                            <path d="m12 5 7 7-7 7" />
+                        </svg>
+                    </span>
+                </div>
+            </a>
+
+            <!-- Lecture 5 -->
+            <a class="lecture-card" href="./lecture-5/">
+                <div class="card-preview">
+                    <div class="preview-placeholder" aria-hidden="true">
+                        <span class="preview-placeholder-num">05</span>
+                        <span class="preview-placeholder-label">Slide Deck</span>
+                    </div>
+                    <img
+                        src="./lecture-5//preview/001-01.png"
+                        alt="First slide preview of Lecture 5"
+                        loading="lazy"
+                        onerror="this.remove()"
+                    />
+                </div>
+
+                <div class="card-body">
+                    <div class="card-meta">
+                        <span>Lecture 05</span>
+                    </div>
+                    <h2 class="card-title">Learning Scrapy</h2>
+                    <p class="card-description">
+                        Moving from standalone scraping scripts to structured
+                        projects with <code>Scrapy</code>. We will be covering
+                        core framework concepts, environment setup, project
+                        scaffolding, the scraping workflow, and live coding.
+                    </p>
+                    <span class="card-cta">
+                        Open slides
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 12h14" />
+                            <path d="m12 5 7 7-7 7" />
+                        </svg>
+                    </span>
+                </div>
+            </a>
+        </div>
+    </main>
+
+    <script>
+        document.getElementById("theme-toggle").addEventListener("click", () => {
+            const isDark = document.documentElement.classList.toggle("dark");
+            try {
+                localStorage.setItem("paperer-theme", isDark ? "dark" : "light");
+            } catch {}
+        });
+    </script>
+</body>
+</html>
